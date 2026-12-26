@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -100,6 +101,11 @@ type (
 		PluginCacheDir string // directory for shared plugin cache.
 		EngineBinDir   string // destination directory for engine binaries
 		IsAgent        bool   // set to true if operation is running on an agent
+
+		// sharesDatabaseEnvs is true if the operation inherits the standard
+		// postgres environment variables (PGPASSWORD, etc) that the server uses
+		// to connect to its database.
+		sharesDatabaseEnvs bool
 	}
 
 	OperationOptions struct {
@@ -398,6 +404,23 @@ func redirectStdout(dst string) executionOptionFunc {
 	}
 }
 
+// inheritedEnvs filters the runner's own environment variables, returning only
+// those that a process executing a run should inherit. Runs execute
+// user-supplied code, which must not be given access to the credentials of the
+// server or agent.
+func inheritedEnvs(environ []string, sharesDatabaseEnvs bool) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(env string) bool {
+		// Every otfd and otf-agent flag can be set with an environment variable
+		// with this prefix, including secrets and tokens.
+		if strings.HasPrefix(env, "OTF_") {
+			return true
+		}
+		// Elsewhere, e.g. on an agent, postgres environment variables are
+		// intended for use by runs.
+		return sharesDatabaseEnvs && strings.HasPrefix(env, "PG")
+	})
+}
+
 // execute executes a process.
 func (o *operation) execute(args []string, funcs ...executionOptionFunc) error {
 	if len(args) == 0 {
@@ -409,7 +432,7 @@ func (o *operation) execute(args []string, funcs ...executionOptionFunc) error {
 	}
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Dir = o.workdir.String()
-	cmd.Env = append(os.Environ(), o.envs...)
+	cmd.Env = append(inheritedEnvs(os.Environ(), o.cfg.sharesDatabaseEnvs), o.envs...)
 
 	if opts.redirectStdout != nil {
 		dst, err := os.Create(filepath.Join(o.workdir.String(), *opts.redirectStdout))

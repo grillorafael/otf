@@ -46,6 +46,13 @@ func NewAuthenticator(audience string, users UserClient) *Authenticator {
 }
 
 func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (authz.Subject, error) {
+	if a.audience == "" {
+		// Google signs tokens for anyone with a Google account, so without an
+		// audience to validate there is no way to know the token was issued for
+		// this deployment. IAP authentication is therefore disabled unless an
+		// audience has been configured.
+		return nil, nil
+	}
 	token := r.Header.Get(Header)
 	if token == "" {
 		// Not an IAP request.

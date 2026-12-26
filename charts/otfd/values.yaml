@@ -94,7 +94,7 @@ gitlab:
   hostname: "gitlab.com"
 
 google:
-  # -- The Google JWT audience claim for validation. Validation is skipped if empty. See [docs](https://docs.otf.ninja/config/flags/#-google-jwt-audience).
+  # -- The Google JWT audience claim for validation. Google IAP authentication is disabled if empty. See [docs](https://docs.otf.ninja/config/flags/#-google-jwt-audience).
   audience: ""
 
 oidc:

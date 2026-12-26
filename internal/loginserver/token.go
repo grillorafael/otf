@@ -2,10 +2,11 @@ package loginserver
 
 import (
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
-	"net/url"
+	"time"
 
 	"github.com/leg100/otf/internal"
 	"github.com/leg100/otf/internal/authz"
@@ -26,9 +27,10 @@ func (s *server) tokenHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	redirect, err := url.Parse(params.RedirectURI)
+	redirect, err := parseRedirectURI(params.RedirectURI)
 	if err != nil {
-		http.Error(w, "invalid redirect_uri", http.StatusBadRequest)
+		// Don't redirect the error to a URI that isn't trusted.
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -67,11 +69,23 @@ func (s *server) tokenHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if time.Now().After(code.ExpiresAt) {
+		re.error(w, r, ErrInvalidGrant, "authentication code has expired")
+		return
+	}
+
+	// The redirect URI must be the same as that in the authorization request:
+	// https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3
+	if params.RedirectURI != code.RedirectURI {
+		re.error(w, r, ErrInvalidGrant, "redirect_uri does not match that of authorization request")
+		return
+	}
+
 	// Perform PKCE authentication
 	hash := sha256.Sum256([]byte(params.CodeVerifier))
 	encoded := base64.RawURLEncoding.EncodeToString(hash[:])
-	if encoded != code.CodeChallenge {
-		re.error(w, r, ErrInvalidGrant, encoded)
+	if subtle.ConstantTimeCompare([]byte(encoded), []byte(code.CodeChallenge)) != 1 {
+		re.error(w, r, ErrInvalidGrant, "code verifier does not match code challenge")
 		return
 	}
 

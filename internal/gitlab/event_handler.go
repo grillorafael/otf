@@ -1,6 +1,7 @@
 package gitlab
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +16,8 @@ import (
 )
 
 func HandleEvent(r *http.Request, secret string) (*vcs.EventPayload, error) {
-	if token := r.Header.Get("X-Gitlab-Token"); token != secret {
+	token := r.Header.Get("X-Gitlab-Token")
+	if subtle.ConstantTimeCompare([]byte(token), []byte(secret)) != 1 {
 		return nil, errors.New("token validation failed")
 	}
 	var origin *url.URL

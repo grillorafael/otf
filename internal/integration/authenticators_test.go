@@ -26,7 +26,9 @@ func TestAuthenticators(t *testing.T) {
 
 	// Configure site token for the site admin token test below.
 	siteToken := "site-token"
-	daemon, org, ctx := setup(t, withSiteToken(siteToken))
+	// Audience claim that must be present in Google IAP tokens.
+	const audience = "https://example.com"
+	daemon, org, ctx := setup(t, withSiteToken(siteToken), withGoogleIAPAudience(audience))
 
 	// Retrieve user for the user token test below.
 	user, err := userpkg.UserFromContext(ctx)
@@ -54,7 +56,7 @@ func TestAuthenticators(t *testing.T) {
 		{
 			name: "iap access to API",
 			setup: func(t *testing.T, r *http.Request) {
-				token := generateIAPToken(t, "https://example.com")
+				token := generateIAPToken(t, audience)
 				r.Header.Add(iap.Header, token)
 			},
 			path:     tfeapi.APIPrefixV2,
@@ -63,7 +65,7 @@ func TestAuthenticators(t *testing.T) {
 		{
 			name: "iap access to UI",
 			setup: func(t *testing.T, r *http.Request) {
-				token := generateIAPToken(t, "https://example.com")
+				token := generateIAPToken(t, audience)
 				r.Header.Add(iap.Header, token)
 			},
 			path:     uipath.Prefix,

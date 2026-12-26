@@ -26,8 +26,14 @@ const (
 
 	// shutdownTimeout is the time given for outstanding requests to finish
 	// before shutdown.
-	shutdownTimeout     = 1 * time.Second
-	headersKey      key = "headers"
+	shutdownTimeout = 1 * time.Second
+	// readHeaderTimeout is the time given to a client to send request headers,
+	// which prevents slow clients from tying up connections. There are
+	// deliberately no timeouts for reading the body or writing the response,
+	// because there are endpoints for large uploads, long polling, and event
+	// streams.
+	readHeaderTimeout     = 30 * time.Second
+	headersKey        key = "headers"
 )
 
 var versionPayload = json.MustMarshal(struct {
@@ -76,6 +82,9 @@ func NewServer(logger logr.Logger, cfg ServerConfig) (*Server, error) {
 
 	// Catch panics and return 500s
 	r.Use(gorillaHandlers.RecoveryHandler(gorillaHandlers.PrintRecoveryStack(true)))
+
+	// Add headers instructing browsers to enable additional protections
+	r.Use(securityHeaders)
 
 	// Serve static files
 	if err := static.AddHandler(logger, r); err != nil {
@@ -135,8 +144,23 @@ func NewServer(logger logr.Logger, cfg ServerConfig) (*Server, error) {
 	return &Server{
 		Logger:       logger,
 		ServerConfig: cfg,
-		server:       &http.Server{Handler: r},
+		server:       &http.Server{Handler: r, ReadHeaderTimeout: readHeaderTimeout},
 	}, nil
+}
+
+// securityHeaders is middleware that adds response headers instructing browsers
+// to enable additional protections.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Prevent other sites from embedding pages in a frame and tricking users
+		// into clicking on something, e.g. consenting to a terraform login.
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		// Prevent browsers from guessing the content type, e.g. interpreting
+		// logs as HTML.
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Start starts serving http traffic on the given listener and waits until the server exits due to

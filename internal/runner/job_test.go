@@ -4,6 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leg100/otf/internal"
+	"github.com/leg100/otf/internal/authz"
+	"github.com/leg100/otf/internal/resource"
 	"github.com/leg100/otf/internal/run"
 	"github.com/leg100/otf/internal/runstatus"
 	"github.com/stretchr/testify/assert"
@@ -80,6 +83,26 @@ func TestJob_cancel(t *testing.T) {
 			assert.Equal(t, tt.wantSignal, gotSignal)
 			assert.Equal(t, tt.wantForce, gotForce)
 			assert.Equal(t, tt.wantError, gotError)
+		})
+	}
+}
+
+func TestAuthorizeJob(t *testing.T) {
+	job1 := &Job{ID: resource.NewTfeID(resource.JobKind)}
+	job2 := &Job{ID: resource.NewTfeID(resource.JobKind)}
+
+	for name, tt := range map[string]struct {
+		subject authz.Subject
+		want    error
+	}{
+		"same job":      {job1, nil},
+		"different job": {job2, internal.ErrAccessNotPermitted},
+		"runner":        {&RunnerMeta{}, internal.ErrAccessNotPermitted},
+		"superuser":     {&authz.Superuser{}, internal.ErrAccessNotPermitted},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := authz.AddSubjectToContext(t.Context(), tt.subject)
+			assert.Equal(t, tt.want, authorizeJob(ctx, job1.ID))
 		})
 	}
 }

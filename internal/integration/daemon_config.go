@@ -76,6 +76,12 @@ func withSiteToken(token string) configOption {
 	}
 }
 
+func withGoogleIAPAudience(audience string) configOption {
+	return func(cfg *config) {
+		cfg.GoogleIAPAudience = audience
+	}
+}
+
 func withSiteAdmins(admins ...string) configOption {
 	return func(cfg *config) {
 		cfg.SiteAdmins = admins

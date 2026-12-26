@@ -122,6 +122,7 @@ func (a *OAuthClient) requestHandler(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   60, // 60 seconds
 		HttpOnly: true,
 		Secure:   true, // HTTPS only
+		SameSite: http.SameSiteLaxMode,
 	})
 	redirectURL := a.config().AuthCodeURL(state)
 	http.Redirect(w, r, redirectURL, http.StatusFound)

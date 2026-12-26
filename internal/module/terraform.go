@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"path"
 
 	"github.com/hashicorp/terraform-config-inspect/tfconfig"
 	"github.com/leg100/otf/internal"
@@ -23,12 +22,23 @@ func UnmarshalTerraformModule(tarball []byte) (*TerraformModule, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "creating temporary directory")
 	}
+	defer os.RemoveAll(dir)
+
 	if err := internal.Unpack(bytes.NewReader(tarball), dir); err != nil {
 		return nil, errors.Wrap(err, "extracting tarball")
 	}
 
 	// parse module to check that it is valid
-	mod, diags := tfconfig.LoadModule(dir)
+	//
+	// The module is untrusted, so only access its files via a root in order to
+	// prevent its symlinks from exposing files elsewhere on the server.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, errors.Wrap(err, "opening temporary directory")
+	}
+	defer root.Close()
+
+	mod, diags := tfconfig.LoadModuleFromFilesystem(tfconfig.WrapFS(root.FS()), ".")
 	if diags.HasErrors() {
 		return nil, fmt.Errorf("parsing HCL: %s", diags.Error())
 	}
@@ -36,7 +46,7 @@ func UnmarshalTerraformModule(tarball []byte) (*TerraformModule, error) {
 	tfmod := &TerraformModule{Module: mod}
 
 	// retrieve readme if there is one
-	if readme, err := os.ReadFile(path.Join(dir, "README.md")); err == nil {
+	if readme, err := root.ReadFile("README.md"); err == nil {
 		tfmod.readme = readme
 	}
 

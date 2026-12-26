@@ -38,6 +38,10 @@ func (h *AppEventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.V(2).Info("received vcs event", "github_app", app)
 
+	// Limit how much of the request body is read, because the request cannot be
+	// authenticated until its body has been read.
+	r.Body = http.MaxBytesReader(w, r.Body, vcs.MaxWebhookSize)
+
 	// use github-specific handler to unmarshal event
 	payload, err := HandleEvent(r, app.WebhookSecret)
 	// either ignore the event, return an error, or publish the event onwards

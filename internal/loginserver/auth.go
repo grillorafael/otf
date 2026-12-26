@@ -3,7 +3,7 @@ package loginserver
 import (
 	"encoding/json"
 	"net/http"
-	"net/url"
+	"time"
 
 	"github.com/leg100/otf/internal"
 	"github.com/leg100/otf/internal/http/decode"
@@ -27,9 +27,10 @@ func (s *server) authHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	redirect, err := url.Parse(params.RedirectURI)
+	redirect, err := parseRedirectURI(params.RedirectURI)
 	if err != nil {
-		http.Error(w, "invalid redirect_uri", http.StatusBadRequest)
+		// Don't redirect the error to a URI that isn't trusted.
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -74,6 +75,8 @@ func (s *server) authHandler(w http.ResponseWriter, r *http.Request) {
 		CodeChallenge:       params.CodeChallenge,
 		CodeChallengeMethod: params.CodeChallengeMethod,
 		Username:            user.Username,
+		RedirectURI:         params.RedirectURI,
+		ExpiresAt:           time.Now().Add(authcodeLifetime),
 	})
 	if err != nil {
 		re.error(w, r, ErrServerError, err.Error())

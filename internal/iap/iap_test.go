@@ -42,6 +42,17 @@ func TestIAP_Authenticator(t *testing.T) {
 		assert.Nil(t, got)
 		assert.Nil(t, err)
 	})
+
+	t.Run("disabled if audience is not configured", func(t *testing.T) {
+		auth := *auth
+		auth.audience = ""
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", "/api/v2/protected", nil)
+		r.Header.Add(Header, "google-jwt")
+		got, err := auth.Authenticate(w, r)
+		assert.Nil(t, got)
+		assert.Nil(t, err)
+	})
 }
 
 type fakeClient struct {

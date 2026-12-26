@@ -25,6 +25,12 @@ const (
 )
 
 func main() {
+	// Prevent runs from reading secrets belonging to this process.
+	if err := cmdutil.ProtectProcess(); err != nil {
+		cmdutil.PrintError(err)
+		os.Exit(1)
+	}
+
 	// Configure ^C to terminate program
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	go func() {
@@ -121,7 +127,7 @@ func parseFlags(ctx context.Context, args []string, out io.Writer) error {
 
 	cmd.Flags().BoolVar(&cfg.RestrictOrganizationCreation, "restrict-org-creation", false, "Restrict organization creation capability to site admin role")
 
-	cmd.Flags().StringVar(&cfg.GoogleIAPAudience, "google-jwt-audience", "", "The Google JWT audience claim for validation. If unspecified then validation is skipped")
+	cmd.Flags().StringVar(&cfg.GoogleIAPAudience, "google-jwt-audience", "", "The Google JWT audience claim for validation. If unspecified then Google IAP authentication is disabled")
 
 	cmd.Flags().DurationVar(&cfg.PlanningTimeout, "planning-timeout", 2*time.Hour, "Timeout for plans.")
 	cmd.Flags().DurationVar(&cfg.ApplyingTimeout, "applying-timeout", 24*time.Hour, "Timeout for applies.")

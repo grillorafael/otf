@@ -58,24 +58,29 @@ func Route(dst any, r *http.Request) error {
 // All populates the struct pointed to by dst with query params, req body
 // params, cookie values, and request path variables, with the following
 // precedence:
-// 1. cookies
-// 2. path variables
-// 3. body params
-// 4. query params
+// 1. path variables
+// 2. body params
+// 3. query params
+// 4. cookies
+//
+// Path variables must always take precedence: only the path of a signed URL is
+// covered by its signature, so permitting any other part of the request to
+// override a path variable would let the holder of a signed URL for one
+// resource access another.
 func All(dst any, r *http.Request) error {
 	// Parses both query and req body if POST/PUT/PATCH
 	if err := r.ParseForm(); err != nil {
 		return err
 	}
 	vars := make(map[string][]string, len(r.Form))
-	maps.Copy(vars, r.Form)
-	// Merge in request path variables
-	for k, v := range mux.Vars(r) {
-		vars[k] = []string{v}
-	}
-	// Merge in cookie values
 	for _, cookie := range r.Cookies() {
 		vars[cookie.Name] = []string{cookie.Value}
+	}
+	// Body and query params override cookie values
+	maps.Copy(vars, r.Form)
+	// Path variables override everything else
+	for k, v := range mux.Vars(r) {
+		vars[k] = []string{v}
 	}
 	if err := Decode(dst, vars); err != nil {
 		return err
@@ -83,17 +88,18 @@ func All(dst any, r *http.Request) error {
 	return nil
 }
 
-// Param retrieves a single parameter by name from the request, first checking the body
-// (if POST/PUT/PATCH) and the query, falling back to looking for a path variable.
+// Param retrieves a single parameter by name from the request, first checking
+// for a path variable, before falling back to the body (if POST/PUT/PATCH) and
+// then the query. See All for why path variables take precedence.
 func Param(name string, r *http.Request) (string, error) {
+	if v, ok := mux.Vars(r)[name]; ok {
+		return v, nil
+	}
 	// Parses both query and req body
 	if err := r.ParseForm(); err != nil {
 		return "", err
 	}
 	if v := r.Form.Get(name); v != "" {
-		return v, nil
-	}
-	if v, ok := mux.Vars(r)[name]; ok {
 		return v, nil
 	}
 	return "", &internal.ErrMissingParameter{Parameter: name}

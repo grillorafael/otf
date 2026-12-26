@@ -243,10 +243,7 @@ func (h *Handlers) createOrganizationToken(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := helpers.TokenFlashMessage(w, token); err != nil {
-		helpers.Error(r, w, err.Error())
-		return
-	}
+	helpers.TokenFlashMessage(w, token)
 	http.Redirect(w, r, path.OrganizationToken(opts.Organization), http.StatusFound)
 }
 

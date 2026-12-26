@@ -132,8 +132,9 @@ func (t *Team) CanAccess(action resource.Action, kind resource.Kind, req authz.R
 		// Deny all site-level access
 		return false
 	}
-	if req.Organization() != nil && req.Organization().String() != t.Organization.String() {
-		// Deny access to other organizations
+	if req.Organization() == nil || req.Organization().String() != t.Organization.String() {
+		// Deny access to other organizations, and to anything which cannot be
+		// determined to belong to an organization.
 		return false
 	}
 	if t.IsOwners() {

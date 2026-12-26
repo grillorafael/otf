@@ -78,6 +78,16 @@ func NewService(opts Options) *Service {
 	return &svc
 }
 
+// sensitiveReader is a subject that may be permitted to read the values of a
+// run's sensitive variables.
+type sensitiveReader interface {
+	CanReadSensitiveVariables(runID resource.TfeID) bool
+}
+
+// ListEffectiveVariables lists the variables that apply to a run, after
+// precedence has been applied. The values of sensitive variables are only
+// included if the caller is a job carrying out the run; for all other callers
+// the values are blank.
 func (s *Service) ListEffectiveVariables(ctx context.Context, runID resource.TfeID) ([]*Variable, error) {
 	run, err := s.runs.GetRun(ctx, runID)
 	if err != nil {
@@ -91,7 +101,31 @@ func (s *Service) ListEffectiveVariables(ctx context.Context, runID resource.Tfe
 	if err != nil {
 		return nil, err
 	}
-	return Merge(sets, vars, run), nil
+	effective := Merge(sets, vars, run)
+
+	subject, err := authz.SubjectFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if reader, ok := subject.(sensitiveReader); ok && reader.CanReadSensitiveVariables(runID) {
+		return effective, nil
+	}
+	return redactSensitive(effective), nil
+}
+
+// redactSensitive returns the variables with the values of any sensitive
+// variables blanked out. The given variables are left unaltered.
+func redactSensitive(vars []*Variable) []*Variable {
+	redacted := make([]*Variable, len(vars))
+	for i, v := range vars {
+		if v.Sensitive {
+			clone := *v
+			clone.Value = ""
+			v = &clone
+		}
+		redacted[i] = v
+	}
+	return redacted
 }
 
 func (s *Service) CreateVariable(ctx context.Context, parentID resource.TfeID, opts CreateVariableOptions) (*Variable, error) {

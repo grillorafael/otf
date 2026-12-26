@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	term2html "github.com/buildkite/terminal-to-html"
+	term2html "github.com/buildkite/terminal-to-html/v3"
 	"github.com/leg100/otf/internal/resource"
 	"github.com/leg100/otf/internal/sql"
 )
@@ -130,9 +130,7 @@ func (c Chunk) ToHTML() string {
 	}
 
 	// convert ANSI escape sequences to HTML
-	html := term2html.Render([]byte(c.Data))
-
-	return string(html)
+	return term2html.Render(c.Data)
 }
 
 func (c Chunk) LogValue() slog.Value {

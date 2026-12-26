@@ -5,6 +5,7 @@ package loginserver
 
 import (
 	"context"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/leg100/otf/internal/user"
@@ -17,6 +18,10 @@ const (
 
 	AuthRoute  = "/app/oauth2/auth"
 	TokenRoute = "/oauth2/token"
+
+	// authcodeLifetime is how long the client has to exchange an auth code for a
+	// token. RFC6749 recommends a maximum of 10 minutes.
+	authcodeLifetime = 10 * time.Minute
 )
 
 var Discovery = DiscoverySpec{
@@ -47,6 +52,8 @@ type (
 		CodeChallenge       string        `json:"code_challenge"`
 		CodeChallengeMethod string        `json:"code_challenge_method"`
 		Username            user.Username `json:"username"`
+		RedirectURI         string        `json:"redirect_uri"`
+		ExpiresAt           time.Time     `json:"expires_at"`
 	}
 
 	DiscoverySpec struct {

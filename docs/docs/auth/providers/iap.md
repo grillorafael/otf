@@ -9,15 +9,13 @@ OTF supports deployment using [Google's Identity-Aware Proxy](https://cloud.goog
 
 ## Verification
 
-OTF checks each incoming request for the presence of a [signed IAP header](https://cloud.google.com/iap/docs/signed-headers-howto). If present then it verifies the header's signed token to verify it originated from Google IAP and that it has not expired.
-
-You can also configure OTF to validate the **audience** token claim. Validating the audience checks OTF is indeed the intended recipient of the request. Follow [Google's instructions](https://cloud.google.com/iap/docs/signed-headers-howto#iap_validate_jwt-go) for retrieving the audience string. Then set the [--iap-google-jwt-audience](../../config/flags.md#-google-jwt-audience) `otfd` flag accordingly, e.g.:
+You must configure OTF with the **audience** of your IAP deployment; IAP authentication is disabled until you do so. Follow [Google's instructions](https://cloud.google.com/iap/docs/signed-headers-howto#iap_validate_jwt-go) for retrieving the audience string. Then set the [--google-jwt-audience](../../config/flags.md#-google-jwt-audience) `otfd` flag accordingly, e.g.:
 
 ```
 otfd --google-jwt-audience /projects/project_number/apps/my_project_id
 ```
 
-It is recommended you set this flag, especially for a production deployment.
+OTF then checks each incoming request for the presence of a [signed IAP header](https://cloud.google.com/iap/docs/signed-headers-howto). If present then it verifies the header's signed token to verify it originated from Google IAP and that it has not expired. It also validates the audience, which checks OTF is indeed the intended recipient of the request. Without that check OTF would accept a token that Google had issued to anyone, for any purpose.
 
 ## Authentication
 

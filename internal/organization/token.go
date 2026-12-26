@@ -56,8 +56,9 @@ func (u *OrganizationToken) CanAccess(action resource.Action, kind resource.Kind
 		// Organization token cannot take action on site-level resources
 		return false
 	}
-	if req.Organization() != nil && req.Organization().String() != u.Organization.String() {
-		// Organization token cannot take action on other organizations
+	if req.Organization() == nil || req.Organization().String() != u.Organization.String() {
+		// Organization token cannot take action on other organizations, nor on
+		// anything which cannot be determined to belong to an organization.
 		return false
 	}
 	// can perform most actions in an organization, so it is easier to first refuse

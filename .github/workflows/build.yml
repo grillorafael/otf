@@ -8,6 +8,9 @@ on:
   pull_request:
     branches:
       - "*"
+# Grant jobs a read-only token unless they specify otherwise.
+permissions:
+  contents: read
 jobs:
   build:
     # You must use a Linux environment when using service containers or container jobs
@@ -67,6 +70,10 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.release-please.outputs.release_created }}
       tag_name: ${{ steps.release-please.outputs.tag_name }} # e.g. v1.0.0
@@ -83,6 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: [build, release-please]
     if: needs.release-please.outputs.release_created
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -107,6 +116,8 @@ jobs:
     # only upgrade charts for new releases
     needs: [release-please, release]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v6

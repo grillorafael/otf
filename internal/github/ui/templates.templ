@@ -155,6 +155,3 @@ templ (t installsTable) Row(install vcs.Installation) {
 	</tr>
 }
 
-templ deleteMessage(app *github.App) {
-	Deleted GitHub app <span class="font-bold">{ app.Slug }</span> from OTF. You still need to delete the app in <a class="link" href={ app.AdvancedURL() }>GitHub</a>.
-}

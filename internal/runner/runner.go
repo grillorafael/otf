@@ -74,6 +74,9 @@ func New(
 	}
 	switch cfg.ExecutorKind {
 	case ForkExecutorKind:
+		// Forked operations share an environment with the runner, and if this is
+		// not an agent then that means they share it with the server too.
+		cfg.sharesDatabaseEnvs = !cfg.IsAgent
 		r.executor = &forkExecutor{
 			config:                 cfg.OperationConfig,
 			logger:                 logger,

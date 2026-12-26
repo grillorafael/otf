@@ -74,3 +74,17 @@ func TestChunkCut(t *testing.T) {
 		})
 	}
 }
+
+// TestChunk_ToHTML_Untrusted ensures the output of a run, which is untrusted,
+// cannot be used to execute scripts.
+func TestChunk_ToHTML_Untrusted(t *testing.T) {
+	for _, data := range []string{
+		"<script>alert(1)</script>",
+		"\x1b]8;;javascript:alert(1)\x07click me\x1b]8;;\x07",
+		"\x1b]1339;url=javascript:alert(1);content=click me\x07",
+	} {
+		got := Chunk{Data: []byte(data)}.ToHTML()
+		assert.NotContains(t, got, "<script>")
+		assert.NotContains(t, got, "javascript:")
+	}
+}

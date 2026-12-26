@@ -347,10 +347,7 @@ func (h *Handlers) createAgentToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := helpers.TokenFlashMessage(w, token); err != nil {
-		helpers.Error(r, w, err.Error())
-		return
-	}
+	helpers.TokenFlashMessage(w, token)
 	http.Redirect(w, r, path.Get(poolID), http.StatusFound)
 }
 

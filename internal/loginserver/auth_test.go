@@ -3,7 +3,9 @@ package loginserver
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"net/url"
 	"testing"
+	"time"
 
 	"github.com/leg100/otf/internal"
 	"github.com/leg100/otf/internal/authz"
@@ -61,4 +63,30 @@ func TestAuthHandler_Auth(t *testing.T) {
 	err = json.Unmarshal(decrypted, &code)
 	require.NoError(t, err)
 	assert.Equal(t, user.Username, code.Username)
+	assert.Equal(t, "https://localhost:10000", code.RedirectURI)
+	assert.WithinDuration(t, time.Now().Add(authcodeLifetime), code.ExpiresAt, time.Minute)
+}
+
+// TestAuthHandler_UntrustedRedirect ensures neither auth codes nor errors are
+// sent to an untrusted URI.
+func TestAuthHandler_UntrustedRedirect(t *testing.T) {
+	for _, method := range []string{"GET", "POST"} {
+		for _, responseType := range []string{"code", "unsupported"} {
+			srv := fakeServer(t, testutils.NewSecret(t))
+			q := url.Values{
+				"redirect_uri":          {"https://example.com"},
+				"client_id":             {ClientID},
+				"response_type":         {responseType},
+				"consented":             {"true"},
+				"code_challenge_method": {"S256"},
+			}
+			r := httptest.NewRequest(method, "/?"+q.Encode(), nil)
+			r = r.WithContext(authz.AddSubjectToContext(r.Context(), user.NewTestUser(t)))
+			w := httptest.NewRecorder()
+			srv.authHandler(w, r)
+
+			assert.Equal(t, 400, w.Code)
+			assert.Empty(t, w.Header().Get("Location"))
+		}
+	}
 }
