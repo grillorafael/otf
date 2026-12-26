@@ -1,6 +1,7 @@
 package user
 
 import (
+	"crypto/subtle"
 	"net/http"
 
 	"github.com/leg100/otf/internal/authz"
@@ -30,7 +31,7 @@ func (a *SiteAdminAuthenticator) Authenticate(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		return nil, err
 	}
-	if a.SiteToken == token {
+	if subtle.ConstantTimeCompare([]byte(a.SiteToken), []byte(token)) == 1 {
 		// Authenticated as site admin
 		return &SiteAdmin, nil
 	}

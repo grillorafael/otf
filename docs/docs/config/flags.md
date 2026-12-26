@@ -113,8 +113,8 @@ Gitlab OAuth client secret. Set this flag along with [--gitlab-client-id](#-gitl
 * System: `otfd`
 * Default: ""
 
-The Google JWT audience claim for validation. If unspecified then the audience
-claim is not validated. See the [Google IAP](../auth/providers/iap.md#verification) document for more details.
+The Google JWT audience claim for validation. If unspecified then Google IAP
+authentication is disabled. See the [Google IAP](../auth/providers/iap.md#verification) document for more details.
 
 ## `--hostname`
 

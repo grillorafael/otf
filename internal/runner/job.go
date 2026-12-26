@@ -1,9 +1,11 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 
+	"github.com/leg100/otf/internal"
 	"github.com/leg100/otf/internal/authz"
 	"github.com/leg100/otf/internal/organization"
 	"github.com/leg100/otf/internal/resource"
@@ -265,4 +267,25 @@ func (j *Job) updateStatus(to JobStatus) error {
 		return nil
 	}
 	return ErrInvalidJobStateTransition
+}
+
+// CanReadSensitiveVariables determines whether the job may read the values of
+// the sensitive variables of the given run. A job needs them to carry out its
+// run, and has no need for those of any other run.
+func (j *Job) CanReadSensitiveVariables(runID resource.TfeID) bool {
+	return j.RunID == runID
+}
+
+// authorizeJob checks that the subject in the context is the job with the given
+// ID.
+func authorizeJob(ctx context.Context, jobID resource.TfeID) error {
+	subject, err := authz.SubjectFromContext(ctx)
+	if err != nil {
+		return internal.ErrAccessNotPermitted
+	}
+	job, ok := subject.(*Job)
+	if !ok || job.ID != jobID {
+		return internal.ErrAccessNotPermitted
+	}
+	return nil
 }

@@ -82,7 +82,7 @@ func (a *tfe) AddHandlers(r *mux.Router) {
 	//
 	// Signed URLs
 	//
-	r.HandleFunc("/state-versions/{id}/upload", a.uploadState).Methods("PUT")
+	r.HandleFunc("/state-versions/{id}/upload", tfeapi.RequireSignedURL(a.uploadState)).Methods("PUT")
 	// terraform as of v1.6.0 uploads a 'JSON' version of the state (by
 	// which they mean a state using a well documented, public, schema rather than their
 	// internal schema). OTF doesn't do anything yet with the JSON version but
@@ -270,6 +270,7 @@ func (a *tfe) uploadState(w http.ResponseWriter, r *http.Request) {
 	buf := new(bytes.Buffer)
 	if _, err := io.Copy(buf, r.Body); err != nil {
 		tfeapi.Error(w, err)
+		return
 	}
 	if err := a.client.UploadState(r.Context(), versionID, buf.Bytes()); err != nil {
 		tfeapi.Error(w, err)

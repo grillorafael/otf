@@ -85,6 +85,16 @@ func NewService(opts ServiceOptions) *Service {
 	svc.tokenFactory = &tokenFactory{
 		tokens: opts.TokensService,
 	}
+	// Register parent resolver so the authorizer can resolve agent pool -> org
+	opts.Authorizer.RegisterParentResolver(resource.AgentPoolKind,
+		func(ctx context.Context, id resource.ID) (resource.ID, error) {
+			pool, err := svc.db.getPool(ctx, id.(resource.TfeID))
+			if err != nil {
+				return nil, err
+			}
+			return pool.Organization, nil
+		},
+	)
 	// Register with auth middleware the agent token kind and a means of
 	// retrieving the appropriate runner corresponding to the agent token ID
 	opts.TokensService.RegisterKind(resource.AgentTokenKind, func(ctx context.Context, tokenID resource.TfeID) (authz.Subject, error) {
@@ -109,6 +119,12 @@ func NewService(opts ServiceOptions) *Service {
 			if err != nil {
 				return nil, fmt.Errorf("retrieving runner corresponding to ID found in http header: %w", err)
 			}
+			// The ID is provided by the client, so check the runner belongs to
+			// the pool that the token was issued for. Otherwise an agent could
+			// act as any other runner, including server runners.
+			if runner.AgentPool == nil || runner.AgentPool.ID != pool.ID {
+				return nil, internal.ErrAccessNotPermitted
+			}
 			return runner, nil
 		}
 		// Agent runner hasn't registered yet, so set subject to a runner with a
@@ -129,7 +145,7 @@ func NewService(opts ServiceOptions) *Service {
 	// Register with auth middleware the job token and a means of
 	// retrieving Job corresponding to token.
 	opts.TokensService.RegisterKind(resource.JobKind, func(ctx context.Context, jobID resource.TfeID) (authz.Subject, error) {
-		return svc.GetJob(ctx, jobID)
+		return svc.db.getJob(ctx, jobID)
 	})
 	return svc
 }
@@ -250,7 +266,7 @@ func (s *Service) ListRunners(ctx context.Context, opts ListOptions) ([]*RunnerM
 	// Set scope in which caller is requesting to list runners.
 	var scope resource.ID
 	if opts.PoolID != nil {
-		scope = opts.PoolID
+		scope = *opts.PoolID
 	} else if opts.Organization != nil {
 		scope = opts.Organization
 	} else {
@@ -360,7 +376,7 @@ func (s *Service) AwaitAllocatedJobs(ctx context.Context, runnerID resource.TfeI
 			}
 		}
 		if match {
-			job, err := s.GetJob(ctx, event.Payload.ID)
+			job, err := s.db.getJob(ctx, event.Payload.ID)
 			if err != nil {
 				return nil, fmt.Errorf("retrieving job: %w", err)
 			}
@@ -370,11 +386,23 @@ func (s *Service) AwaitAllocatedJobs(ctx context.Context, runnerID resource.TfeI
 	return nil, nil
 }
 
+// GetJob retrieves a job. Only the job itself, or a subject with site-wide
+// privileges, may call this endpoint.
 func (s *Service) GetJob(ctx context.Context, jobID resource.TfeID) (*Job, error) {
+	if err := authorizeJob(ctx, jobID); err != nil {
+		if _, err := s.Authorize(ctx, resource.Get, resource.JobKind, resource.SiteID); err != nil {
+			return nil, err
+		}
+	}
 	return s.db.getJob(ctx, jobID)
 }
 
+// AwaitJobSignal waits for a job to be sent a signal. Only the job itself may
+// call this endpoint.
 func (s *Service) AwaitJobSignal(ctx context.Context, jobID resource.TfeID) func() (JobSignal, error) {
+	if err := authorizeJob(ctx, jobID); err != nil {
+		return func() (JobSignal, error) { return JobSignal{}, err }
+	}
 	return s.Signaler.awaitJobSignal(ctx, jobID)
 }
 
@@ -448,14 +476,8 @@ func (s *Service) StartJob(ctx context.Context, jobID resource.TfeID) ([]byte, e
 
 // FinishJob finishes a job. Only the job itself may call this endpoint.
 func (s *Service) FinishJob(ctx context.Context, jobID resource.TfeID, opts FinishJobOptions) error {
-	{
-		subject, err := authz.SubjectFromContext(ctx)
-		if err != nil {
-			return internal.ErrAccessNotPermitted
-		}
-		if _, ok := subject.(*Job); !ok {
-			return internal.ErrAccessNotPermitted
-		}
+	if err := authorizeJob(ctx, jobID); err != nil {
+		return err
 	}
 	job, err := s.db.updateJob(ctx, jobID, func(ctx context.Context, job *Job) error {
 		// update corresponding run phase too
@@ -485,7 +507,12 @@ func (s *Service) FinishJob(ctx context.Context, jobID resource.TfeID, opts Fini
 	return nil
 }
 
+// GenerateDynamicCredentialsToken generates a token with which a job can
+// authenticate to a cloud provider. Only the job itself may call this endpoint.
 func (s *Service) GenerateDynamicCredentialsToken(ctx context.Context, jobID resource.TfeID, audience string) ([]byte, error) {
+	if err := authorizeJob(ctx, jobID); err != nil {
+		return nil, err
+	}
 	token, err := func() ([]byte, error) {
 		if s.dynamiccreds.PrivateKey() == nil {
 			return nil, errors.New("no private key has been configured")

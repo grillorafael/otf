@@ -55,7 +55,7 @@ Note: you should only use this for testing purposes.
 | gitlab.clientID | string | `""` | Gitlab OAuth client ID. See [docs](https://docs.otf.ninja/config/flags/#-gitlab-client-id). |
 | gitlab.clientSecret | string | `""` | Gitlab OAuth client secret. See [docs](https://docs.otf.ninja/config/flags/#-gitlab-client-secret). |
 | gitlab.hostname | string | `"gitlab.com"` | Gitlab hostname to use for all interactions with Gitlab. |
-| google.audience | string | `""` | The Google JWT audience claim for validation. Validation is skipped if empty. See [docs](https://docs.otf.ninja/config/flags/#-google-jwt-audience). |
+| google.audience | string | `""` | The Google JWT audience claim for validation. Google IAP authentication is disabled if empty. See [docs](https://docs.otf.ninja/config/flags/#-google-jwt-audience). |
 | hostname | string | `""` | Set client-accessible hostname. See [docs](https://docs.otf.ninja/config/flags/#-hostname). |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.repository | string | `"leg100/otfd"` |  |

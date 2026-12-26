@@ -1,7 +1,6 @@
 package helpers
 
 import (
-	"bytes"
 	"context"
 	gohttp "net/http"
 	"net/url"
@@ -42,16 +41,14 @@ func CurrentURLWithoutQuery(ctx context.Context) string {
 	return u.String()
 }
 
-// TokenFlashMessage is a helper for rendering a flash message with an
+// TokenFlashMessage is a helper for writing a flash message with an
 // authentication token.
-func TokenFlashMessage(w gohttp.ResponseWriter, token []byte) error {
-	// render a small templated flash message
-	buf := new(bytes.Buffer)
-	if err := flashToken(string(token)).Render(context.Background(), buf); err != nil {
-		return err
-	}
-	FlashSuccess(w, buf.String())
-	return nil
+func TokenFlashMessage(w gohttp.ResponseWriter, token []byte) {
+	FlashStack{{
+		Type:    FlashSuccessType,
+		Message: "Created token:",
+		Token:   string(token),
+	}}.Write(w)
 }
 
 func Cookie(ctx context.Context, name string) string {

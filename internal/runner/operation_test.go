@@ -92,3 +92,18 @@ func TestExecutor_execute(t *testing.T) {
 		assert.Error(t, <-done)
 	})
 }
+
+func TestInheritedEnvs(t *testing.T) {
+	environ := []string{
+		"PATH=/bin",
+		"OTF_SECRET=secret",
+		"OTF_SITE_TOKEN=token",
+		"PGPASSWORD=password",
+		"AWS_PROFILE=runs",
+	}
+	assert.Equal(t, []string{"PATH=/bin", "AWS_PROFILE=runs"}, inheritedEnvs(environ, true))
+	assert.Equal(t, []string{"PATH=/bin", "PGPASSWORD=password", "AWS_PROFILE=runs"}, inheritedEnvs(environ, false))
+	// check original is unaltered
+	assert.Len(t, environ, 5)
+	assert.Equal(t, "OTF_SECRET=secret", environ[1])
+}

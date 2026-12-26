@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -206,13 +205,11 @@ func (h *Handlers) deleteGithubApp(w http.ResponseWriter, r *http.Request) {
 		helpers.Error(r, w, err.Error())
 		return
 	}
-	// render a small templated flash message
-	buf := new(bytes.Buffer)
-	if err := deleteMessage(app).Render(r.Context(), buf); err != nil {
-		helpers.Error(r, w, err.Error())
-		return
-	}
-	helpers.FlashSuccess(w, buf.String())
+	helpers.FlashStack{{
+		Type:    helpers.FlashSuccessType,
+		Message: fmt.Sprintf("Deleted GitHub app %s from OTF. You still need to delete the app in", app.Slug),
+		Link:    &helpers.FlashLink{Text: "GitHub", URL: string(app.AdvancedURL())},
+	}}.Write(w)
 
 	http.Redirect(w, r, path.GithubApps(), http.StatusFound)
 }

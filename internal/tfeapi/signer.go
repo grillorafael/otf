@@ -1,6 +1,7 @@
 package tfeapi
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -35,6 +36,24 @@ type Verifier interface {
 	Verify(string) error
 }
 
+// signedURLKey is the context key denoting that a request's signed URL has been
+// verified.
+type signedURLKey struct{}
+
+// RequireSignedURL wraps a handler for an endpoint that performs no
+// authorization of its own because access is instead granted via possession of a
+// signed URL. Handlers are registered for both signed and unsigned URLs, and
+// this refuses requests for the latter.
+func RequireSignedURL(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if verified, _ := r.Context().Value(signedURLKey{}).(bool); !verified {
+			http.Error(w, "signed URL required", http.StatusUnauthorized)
+			return
+		}
+		next(w, r)
+	}
+}
+
 // verifySignedURL is middleware that verifies signed URLs
 func verifySignedURL(v Verifier) mux.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
@@ -49,7 +68,8 @@ func verifySignedURL(v Verifier) mux.MiddlewareFunc {
 				http.Error(w, err.Error(), http.StatusUnauthorized)
 				return
 			}
-			next.ServeHTTP(w, r)
+			ctx := context.WithValue(r.Context(), signedURLKey{}, true)
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

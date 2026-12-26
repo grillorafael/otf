@@ -92,7 +92,7 @@ func (a *tfe) AddHandlers(r *mux.Router) {
 	//
 	// getLogs is not part of the documented TFEAPI, but called by the
 	// terraform cli with a signed URL
-	r.HandleFunc("/runs/{run_id}/logs/{phase}", a.getLogs).Methods("GET")
+	r.HandleFunc("/runs/{run_id}/logs/{phase}", tfeapi.RequireSignedURL(a.getLogs)).Methods("GET")
 }
 
 func (a *tfe) createRun(w http.ResponseWriter, r *http.Request) {

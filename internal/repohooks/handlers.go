@@ -83,6 +83,9 @@ func (h *handlers) repohookHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no event unmarshaler found for event", http.StatusNotFound)
 		return
 	}
+	// Limit how much of the request body is read, because the request cannot be
+	// authenticated until its body has been read.
+	r.Body = http.MaxBytesReader(w, r.Body, vcs.MaxWebhookSize)
 	// handle event using vcs kind's event handler
 	payload, err := kind.EventHandler(r, hook.secret)
 	// either ignore the event, return an error, or publish the event onwards

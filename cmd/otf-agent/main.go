@@ -17,6 +17,12 @@ import (
 )
 
 func main() {
+	// Prevent runs from reading secrets belonging to this process.
+	if err := cmdutil.ProtectProcess(); err != nil {
+		cmdutil.PrintError(err)
+		os.Exit(1)
+	}
+
 	// Configure ^C to terminate program
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	go func() {

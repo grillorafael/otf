@@ -73,7 +73,7 @@ func (a *tfe) AddHandlers(r *mux.Router) {
 	r.HandleFunc("/configuration-versions/{id}", a.getConfigurationVersion).Methods("GET")
 	r.HandleFunc("/workspaces/{workspace_id}/configuration-versions", a.listConfigurationVersions).Methods("GET")
 	r.HandleFunc("/configuration-versions/{id}/download", a.downloadConfigurationVersion).Methods("GET")
-	r.HandleFunc("/configuration-versions/{id}/upload", a.uploadConfigurationVersion()).Methods("PUT")
+	r.HandleFunc("/configuration-versions/{id}/upload", tfeapi.RequireSignedURL(a.uploadConfigurationVersion())).Methods("PUT")
 }
 
 func (a *tfe) createConfigurationVersion(w http.ResponseWriter, r *http.Request) {

@@ -4,18 +4,27 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gomarkdown/markdown"
 	"github.com/leg100/otf/internal/path"
+	"github.com/microcosm-cc/bluemonday"
 )
 
 const (
 	pathCookie = "path"
 )
 
+// markdownPolicy permits the formatting typically found in user generated
+// content whilst removing anything that could execute a script.
+var markdownPolicy = bluemonday.UGCPolicy()
+
+// MarkdownToHTML converts markdown to HTML. The markdown is untrusted, and both
+// it and any HTML embedded within it are sanitized.
 func MarkdownToHTML(md []byte) template.HTML {
-	return template.HTML(string(markdown.ToHTML(md, nil, nil)))
+	return template.HTML(markdownPolicy.SanitizeBytes(markdown.ToHTML(md, nil, nil)))
 }
 
 // htmlPanic raises a panic - an upstream middleware handler should catch the panic
@@ -31,7 +40,7 @@ func SendUserToLoginPage(w http.ResponseWriter, r *http.Request) {
 	// html page, otherwise the user will be returned to a blank page.
 	returnURL := r.URL.String()
 	if r.Header.Get("Accept") == "text/event-stream" {
-		returnURL = r.Referer()
+		returnURL = localURL(r.Referer())
 	}
 	SetCookie(w, pathCookie, returnURL, nil)
 
@@ -41,6 +50,17 @@ func SendUserToLoginPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, path.Login(), http.StatusFound)
+}
+
+// localURL strips the scheme and host from a URL, ensuring it can only be used to
+// redirect a user to a page on this site. If it is not the URL of a UI page then
+// the URL of the user's profile page is returned instead.
+func localURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.HasPrefix(u.Path, path.Prefix+"/") {
+		return path.Profile()
+	}
+	return u.RequestURI()
 }
 
 // ReturnUserOriginalPage returns a user to the original page they tried to

@@ -123,7 +123,7 @@ func (a *Service) DeleteApp(ctx context.Context) error {
 }
 
 func (a *Service) ListInstallations(ctx context.Context) ([]vcs.Installation, error) {
-	app, err := a.db.get(ctx)
+	app, err := a.GetApp(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -131,17 +131,27 @@ func (a *Service) ListInstallations(ctx context.Context) ([]vcs.Installation, er
 }
 
 func (a *Service) GetInstallation(ctx context.Context, installID int64) (vcs.Installation, error) {
-	app, err := a.db.get(ctx)
+	app, err := a.GetApp(ctx)
 	if err != nil {
-		return vcs.Installation{}, fmt.Errorf("retrieving github app: %w", err)
+		return vcs.Installation{}, err
 	}
 	return app.GetInstallation(ctx, installID)
 }
 
 func (a *Service) DeleteInstallation(ctx context.Context, installID int64) error {
+	subject, err := a.Authorize(ctx, resource.Delete, resource.GithubAppKind, resource.SiteID)
+	if err != nil {
+		return err
+	}
+
 	app, err := a.db.get(ctx)
 	if err != nil {
 		return err
 	}
-	return app.DeleteInstallation(ctx, installID)
+	if err := app.DeleteInstallation(ctx, installID); err != nil {
+		a.Error(err, "deleting github app installation", "install_id", installID, "subject", subject)
+		return err
+	}
+	a.V(0).Info("deleted github app installation", "install_id", installID, "subject", subject)
+	return nil
 }

@@ -21,8 +21,20 @@ func (f FlashType) String() string { return string(f) }
 
 // Flash is a Flash message for the web UI
 type Flash struct {
-	Type    FlashType
+	Type FlashType
+	// Message is plain text; any markup it contains is escaped when rendered.
 	Message string
+	// Token is an optional authentication token to show after the message, along
+	// with a button to copy it.
+	Token string `json:",omitempty"`
+	// Link is an optional hyperlink to show after the message.
+	Link *FlashLink `json:",omitempty"`
+}
+
+// FlashLink is a hyperlink within a flash message.
+type FlashLink struct {
+	Text string
+	URL  string
 }
 
 // PopFlashes pops all flash messages off the stack
@@ -49,7 +61,7 @@ func PopFlashes(r *http.Request, w http.ResponseWriter) ([]Flash, error) {
 type FlashStack []Flash
 
 func (s *FlashStack) Push(t FlashType, msg string) {
-	*s = append(*s, Flash{t, msg})
+	*s = append(*s, Flash{Type: t, Message: msg})
 }
 
 func (s FlashStack) Write(w http.ResponseWriter) {

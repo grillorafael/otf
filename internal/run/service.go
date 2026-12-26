@@ -207,6 +207,9 @@ func (s *Service) ListRuns(ctx context.Context, opts ListOptions) (*resource.Pag
 }
 
 func (s *Service) ListTriggeredRunIDs(ctx context.Context, runID resource.ID) ([]resource.TfeID, error) {
+	if _, err := s.Authorize(ctx, resource.Get, resource.RunKind, runID); err != nil {
+		return nil, err
+	}
 	return s.db.listTriggeredRunIDs(ctx, runID)
 }
 

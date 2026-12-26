@@ -330,6 +330,9 @@ func (s *Service) UnsetWorkspacePermission(ctx context.Context, workspaceID, tea
 // NOTE: there is no auth because it is used in the process of making an auth
 // decision.
 func (s *Service) GetWorkspacePolicy(ctx context.Context, workspaceID resource.TfeID) (Policy, error) {
+	if _, err := s.Authorize(ctx, resource.Get, resource.WorkspaceKind, workspaceID); err != nil {
+		return Policy{}, err
+	}
 	return s.db.GetWorkspacePolicy(ctx, workspaceID)
 }
 

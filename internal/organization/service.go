@@ -245,6 +245,10 @@ func (s *Service) CreateOrganizationToken(ctx context.Context, opts CreateOrgani
 }
 
 func (s *Service) GetOrganizationToken(ctx context.Context, organization Name) (*OrganizationToken, error) {
+	if _, err := s.Authorize(ctx, resource.Get, resource.OrganizationTokenKind, organization); err != nil {
+		return nil, err
+	}
+
 	ot, err := s.db.getOrganizationTokenByName(ctx, organization)
 	if err != nil {
 		s.Error(err, "retrieving organization token", "organization", organization)
@@ -265,6 +269,10 @@ func (s *Service) getOrganizationTokenByID(ctx context.Context, tokenID resource
 }
 
 func (s *Service) ListOrganizationTokens(ctx context.Context, organization Name) ([]*OrganizationToken, error) {
+	if _, err := s.Authorize(ctx, resource.List, resource.OrganizationTokenKind, organization); err != nil {
+		return nil, err
+	}
+
 	tokens, err := s.db.listOrganizationTokens(ctx, organization)
 	if err != nil {
 		s.Error(err, "listing organization tokens", "organization", organization)

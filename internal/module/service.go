@@ -222,6 +222,9 @@ func (s *Service) ListModules(ctx context.Context, opts ListOptions) ([]*Module,
 }
 
 func (s *Service) ListProviders(ctx context.Context, organization organization.Name) ([]string, error) {
+	if _, err := s.Authorize(ctx, resource.List, resource.ModuleKind, organization); err != nil {
+		return nil, err
+	}
 	return s.db.listProviders(ctx, organization)
 }
 
@@ -315,6 +318,13 @@ func (s *Service) CreateVersion(ctx context.Context, opts CreateModuleVersionOpt
 }
 
 func (s *Service) GetModuleInfo(ctx context.Context, versionID resource.TfeID) (*TerraformModule, error) {
+	module, err := s.db.getModuleByVersionID(ctx, versionID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Authorize(ctx, resource.Get, resource.ModuleKind, &module.Organization); err != nil {
+		return nil, err
+	}
 	tarball, err := s.db.getTarball(ctx, versionID)
 	if err != nil {
 		return nil, err

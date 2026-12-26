@@ -364,6 +364,11 @@ func (h *Handlers) watchRun(w http.ResponseWriter, r *http.Request) {
 		helpers.Error(r, w, err.Error(), helpers.WithStatus(http.StatusUnprocessableEntity))
 		return
 	}
+	// Check caller has access to run before sending them any events.
+	if _, err := h.client.GetRun(r.Context(), runID); err != nil {
+		helpers.Error(r, w, err.Error())
+		return
+	}
 	conn := newSSEConnection(w, false)
 
 	sub, _, err := h.client.WatchRuns(r.Context())
